@@ -239,6 +239,8 @@ class FakeTelemetryRepositoryAdapter(TelemetryRepositoryPort):
             matched = [r for r in matched if r.id is not None and r.id > query.since_id]
         if query.topic is not None:
             matched = [r for r in matched if r.topic == query.topic]
+        if query.producer_version is not None:
+            matched = [r for r in matched if r.producer_version == query.producer_version]
         return tuple(matched[: query.limit])
 
     def get_latest_event(self, topic: str) -> TelemetryRecordDTO | None:
@@ -252,8 +254,15 @@ class FakeTelemetryRepositoryAdapter(TelemetryRepositoryPort):
         self,
         older_than: datetime | None = None,
         max_records: int | None = None,
+        producer_version: str | None = None,
+        untagged_only: bool = False,
     ) -> int:
-        return 0
+        before = len(self.records)
+        if producer_version is not None:
+            self.records = [r for r in self.records if r.producer_version != producer_version]
+        if untagged_only:
+            self.records = [r for r in self.records if r.producer_version is not None]
+        return before - len(self.records)
 
     def vacuum(self) -> None:
         pass

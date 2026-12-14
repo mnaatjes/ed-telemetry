@@ -35,6 +35,8 @@ class MaintainDatabaseUseCase(MaintainDatabasePort):
         retention_days: int | None = None,
         max_records: int | None = None,
         run_vacuum: bool = False,
+        producer_version: str | None = None,
+        untagged_only: bool = False,
     ) -> DatabaseMaintenanceResultDTO:
         """Execute database retention pruning and optional vacuuming."""
         initial_stats = self._repository.get_database_stats()
@@ -44,7 +46,12 @@ class MaintainDatabaseUseCase(MaintainDatabasePort):
         if retention_days is not None and retention_days > 0:
             older_than = datetime.now(UTC) - timedelta(days=retention_days)
 
-        pruned = self._repository.prune_events(older_than=older_than, max_records=max_records)
+        pruned = self._repository.prune_events(
+            older_than=older_than,
+            max_records=max_records,
+            producer_version=producer_version,
+            untagged_only=untagged_only,
+        )
 
         vacuumed = False
         if run_vacuum:

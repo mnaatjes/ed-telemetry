@@ -468,6 +468,7 @@ class TelemetryHttpHandler(BaseHTTPRequestHandler):
         if path in ("/api/v1/events/query", "/api/v1/events"):
             since_id = int(query["since_id"][0]) if "since_id" in query else None
             topic = query["topic"][0] if "topic" in query else None
+            producer_version = query["producer_version"][0] if "producer_version" in query else None
             order = (
                 query["order"][0].lower()
                 if "order" in query and query["order"][0].lower() in ("asc", "desc")
@@ -480,6 +481,7 @@ class TelemetryHttpHandler(BaseHTTPRequestHandler):
                 limit=limit,
                 order=order,
                 exclude_internal_topics=False,
+                producer_version=producer_version,
             )
             records = self.find_events_port.find_events(q_dto)
             self._send_json(

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+from .. import __version__
 from ..adapters.driven.egress.buffered_queue import BufferedQueueAdapter
 from ..adapters.driven.egress.composite import CompositeEgressAdapter
 from ..adapters.driven.logging.buffer import DiagnosticLogBuffer
@@ -120,8 +121,8 @@ def build_container(
 
     effective_db = Path(db_path) if db_path else resolve_default_db_path()
     db_manager = SqlitePersistenceManager(db_path=effective_db)
-    sqlite_egress = SqliteEgressAdapter(manager=db_manager)
-    sqlite_repo = SqliteRepositoryAdapter(manager=db_manager)
+    sqlite_egress = SqliteEgressAdapter(manager=db_manager, producer_version=__version__)
+    sqlite_repo = SqliteRepositoryAdapter(manager=db_manager, producer_version=__version__)
 
     composite_egress = CompositeEgressAdapter(sinks=[egress_buffer, sqlite_egress])
 

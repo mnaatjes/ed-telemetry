@@ -134,6 +134,8 @@ class MaintainDatabasePort(DrivingPort, Protocol):
         retention_days: int | None = None,
         max_records: int | None = None,
         run_vacuum: bool = False,
+        producer_version: str | None = None,
+        untagged_only: bool = False,
     ) -> DatabaseMaintenanceResultDTO: ...
 
 

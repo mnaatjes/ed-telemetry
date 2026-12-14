@@ -115,6 +115,8 @@ class TelemetryRepositoryPort(DrivenPort, Protocol):
         self,
         older_than: datetime | None = None,
         max_records: int | None = None,
+        producer_version: str | None = None,
+        untagged_only: bool = False,
     ) -> int: ...
 
     def vacuum(self) -> None: ...
