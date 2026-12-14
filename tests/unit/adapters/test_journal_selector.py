@@ -226,6 +226,32 @@ class TestJournalSelector:
         assert new_session.filename == "Journal.2026-10-09T080000.01.log"
         assert new_session.part == 1
 
+    def test_get_successor_returns_none_when_same_file_mtime_advances(self, tmp_path: Path) -> None:
+        """Regression test for #117 / ADR 0045: appending to active file must not self-rollover."""
+        import os
+
+        p1 = tmp_path / "Journal.2026-10-08T120000.01.log"
+        p1.write_text('{"event":"Fileheader"}\n', encoding="utf-8")
+
+        selector = JournalSelector(tmp_path)
+        current = selector.get_active_journal()
+        assert current is not None
+
+        # Append a new line and advance mtime strictly beyond current.mtime
+        with p1.open("a", encoding="utf-8") as fh:
+            fh.write('{"event":"Music"}\n')
+        bumped_mtime = current.mtime + 5.0
+        os.utime(p1, (bumped_mtime, bumped_mtime))
+
+        assert selector.get_successor(current) is None
+
+        # A distinct newer part file must still trigger rollover
+        p2 = tmp_path / "Journal.2026-10-08T120000.02.log"
+        p2.touch()
+        successor = selector.get_successor(current)
+        assert successor is not None
+        assert successor.path == p2
+
     def test_stream_position_enum_values(self) -> None:
         assert StreamPosition.HEAD == "head"
         assert StreamPosition.TAIL == "tail"

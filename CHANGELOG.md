@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Fixed journal self-rollover storm on active file `mtime` increments by adding a same-path guard (`active.path == current.path`) in `JournalSelector.get_successor()` ([ADR 0045](architecture/adr/0045_prevent_journal_self_rollover_on_mtime_increment.md), `#117`).
+
 ## [1.0.7] - 2026-11-09
 
 ## [1.0.7] - 2026-11-15

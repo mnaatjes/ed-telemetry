@@ -185,10 +185,12 @@ class JournalSelector:
     def get_successor(self, current: JournalCandidate) -> JournalCandidate | None:
         """
         Evaluate if a strictly newer candidate exists relative to the currently tailed file.
-        Returns the newest successor candidate if one ranks higher, else None.
+        Returns the newest successor candidate if a distinct file ranks higher, else None.
         """
         active = self.get_active_journal()
         if active is None:
+            return None
+        if active.path == current.path:
             return None
         if active > current:
             return active
