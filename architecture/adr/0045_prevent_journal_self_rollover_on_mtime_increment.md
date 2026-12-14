@@ -3,12 +3,12 @@ title: "ADR 0045: Prevent Journal Self-Rollover on Active File mtime Increment"
 tags: ["architecture", "adr", "madr", "watcher", "bugfix", "selector", "ed-telemetry"]
 created_at: "2026-12-14"
 last_updated_at: "2026-12-14"
-status: "draft"
+status: "accepted"
 ---
 
 # ADR 0045: Prevent Journal Self-Rollover on Active File `mtime` Increment
 
-- **Status:** `draft`
+- **Status:** `accepted`
 - **Date:** 2026-12-14
 - **Deciders:** Repository Owner (`mnaatjes`), Engineering Architecture Agent
 - **GitHub Issue:** `mnaatjes/ed-telemetry#117`
