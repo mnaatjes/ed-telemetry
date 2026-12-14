@@ -166,3 +166,85 @@ class TestSqlitePersistence:
             repo.vacuum()
             stats = repo.get_database_stats()
             assert stats.total_events == 0
+
+    def test_producer_version_stamping_query_and_pruning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            db_file = Path(tmp_dir) / "test_provenance.db"
+            manager = SqlitePersistenceManager(db_path=db_file)
+            egress_legacy = SqliteEgressAdapter(manager=manager, producer_version=None)
+            egress_v108 = SqliteEgressAdapter(manager=manager, producer_version="1.0.8")
+            egress_v109 = SqliteEgressAdapter(manager=manager, producer_version="1.0.9")
+            repo = SqliteRepositoryAdapter(manager=manager, producer_version="1.0.9")
+
+            t = datetime(2026, 12, 14, 1, 0, 0, tzinfo=UTC)
+            egress_legacy.send(TelemetryPayloadDTO(topic="telemetry.journal", timestamp=t, payload_bytes=b'{"n":1}'))
+            egress_v108.send(TelemetryPayloadDTO(topic="telemetry.journal", timestamp=t, payload_bytes=b'{"n":2}'))
+            egress_v109.send(TelemetryPayloadDTO(topic="telemetry.journal", timestamp=t, payload_bytes=b'{"n":3}'))
+
+            # Filter by producer_version
+            v108_rows = repo.find_events(TelemetryQueryDTO(producer_version="1.0.8"))
+            assert len(v108_rows) == 1
+            assert v108_rows[0].producer_version == "1.0.8"
+
+            latest = repo.get_latest_event("telemetry.journal")
+            assert latest is not None
+            assert latest.producer_version == "1.0.9"
+
+            # Prune specific version
+            deleted_v108 = repo.prune_events(producer_version="1.0.8")
+            assert deleted_v108 == 1
+            assert repo.find_events(TelemetryQueryDTO(producer_version="1.0.8")) == ()
+
+            # Prune untagged legacy rows
+            deleted_untagged = repo.prune_events(untagged_only=True)
+            assert deleted_untagged == 1
+
+            remaining = repo.find_events(TelemetryQueryDTO())
+            assert len(remaining) == 1
+            assert remaining[0].producer_version == "1.0.9"
+
+    def test_legacy_schema_migrates_producer_version_column(self) -> None:
+        import sqlite3
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            db_file = Path(tmp_dir) / "legacy.db"
+            # Create pre-ADR-0046 table without producer_version column
+            conn = sqlite3.connect(str(db_file))
+            conn.executescript(
+                """
+                CREATE TABLE telemetry_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_id TEXT NOT NULL,
+                    topic TEXT NOT NULL,
+                    timestamp TEXT NOT NULL,
+                    raw_hash TEXT,
+                    payload_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                INSERT INTO telemetry_events (event_id, topic, timestamp, raw_hash, payload_json, created_at)
+                VALUES (
+                    'e1', 'telemetry.journal', '2026-10-25T23:51:40+00:00', NULL, '{}', '2026-10-25T23:51:40+00:00'
+                );
+                """
+            )
+            conn.commit()
+            conn.close()
+
+            # Opening SqlitePersistenceManager migrates schema in-place
+            manager = SqlitePersistenceManager(db_path=db_file)
+            repo = SqliteRepositoryAdapter(manager=manager, producer_version="1.0.9")
+
+            rows = repo.find_events(TelemetryQueryDTO())
+            assert len(rows) == 1
+            assert rows[0].producer_version is None
+
+            repo.insert_event(
+                TelemetryPayloadDTO(
+                    topic="telemetry.journal",
+                    timestamp=datetime(2026, 12, 14, 2, 0, 0, tzinfo=UTC),
+                    payload_bytes=b'{"event":"Ping"}',
+                )
+            )
+            v109_rows = repo.find_events(TelemetryQueryDTO(producer_version="1.0.9"))
+            assert len(v109_rows) == 1
+            assert v109_rows[0].producer_version == "1.0.9"

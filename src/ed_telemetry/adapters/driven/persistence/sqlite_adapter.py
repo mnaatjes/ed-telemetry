@@ -69,20 +69,29 @@ class SqlitePersistenceManager:
                     timestamp TEXT NOT NULL,
                     raw_hash TEXT,
                     payload_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    producer_version TEXT
                 );
 
                 CREATE INDEX IF NOT EXISTS idx_telemetry_topic ON telemetry_events(topic);
                 CREATE INDEX IF NOT EXISTS idx_telemetry_timestamp ON telemetry_events(timestamp);
                 """
             )
+            existing_cols = {row["name"] for row in conn.execute("PRAGMA table_info(telemetry_events)").fetchall()}
+            if "producer_version" not in existing_cols:
+                conn.execute("ALTER TABLE telemetry_events ADD COLUMN producer_version TEXT")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_telemetry_producer_version ON telemetry_events(producer_version)"
+            )
+            conn.commit()
 
 
 class SqliteEgressAdapter(EgressPort):
     """Driven adapter persisting outbound telemetry events into SQLite table in WAL mode."""
 
-    def __init__(self, manager: SqlitePersistenceManager) -> None:
+    def __init__(self, manager: SqlitePersistenceManager, producer_version: str | None = None) -> None:
         self._manager = manager
+        self._producer_version = producer_version
 
     def send(self, payload: TelemetryPayloadDTO) -> None:
         """Insert payload into SQLite events table."""
@@ -95,8 +104,10 @@ class SqliteEgressAdapter(EgressPort):
         with self._manager._lock, self._manager.connection() as conn:
             conn.execute(
                 """
-                INSERT INTO telemetry_events (event_id, topic, timestamp, raw_hash, payload_json, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO telemetry_events (
+                    event_id, topic, timestamp, raw_hash, payload_json, created_at, producer_version
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     f"{payload.topic}_{payload.timestamp.timestamp()}",
@@ -105,6 +116,7 @@ class SqliteEgressAdapter(EgressPort):
                     raw_hash,
                     payload_str,
                     created_at_str,
+                    self._producer_version,
                 ),
             )
             conn.commit()
@@ -113,8 +125,9 @@ class SqliteEgressAdapter(EgressPort):
 class SqliteRepositoryAdapter(TelemetryRepositoryPort):
     """Driven adapter querying historical telemetry events from SQLite."""
 
-    def __init__(self, manager: SqlitePersistenceManager) -> None:
+    def __init__(self, manager: SqlitePersistenceManager, producer_version: str | None = None) -> None:
         self._manager = manager
+        self._producer_version = producer_version
 
     def insert_event(self, payload: TelemetryPayloadDTO) -> int:
         """Insert single event and return primary key id."""
@@ -126,8 +139,10 @@ class SqliteRepositoryAdapter(TelemetryRepositoryPort):
         with self._manager._lock, self._manager.connection() as conn:
             cur = conn.execute(
                 """
-                INSERT INTO telemetry_events (event_id, topic, timestamp, raw_hash, payload_json, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO telemetry_events (
+                    event_id, topic, timestamp, raw_hash, payload_json, created_at, producer_version
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     f"{payload.topic}_{payload.timestamp.timestamp()}",
@@ -136,6 +151,7 @@ class SqliteRepositoryAdapter(TelemetryRepositoryPort):
                     raw_hash,
                     payload_str,
                     created_at_str,
+                    self._producer_version,
                 ),
             )
             conn.commit()
@@ -156,10 +172,14 @@ class SqliteRepositoryAdapter(TelemetryRepositoryPort):
         elif query.exclude_internal_topics:
             clauses.append("topic NOT LIKE 'telemetry.%'")
 
+        if query.producer_version is not None:
+            clauses.append("producer_version = ?")
+            params.append(query.producer_version)
+
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         order_dir = "DESC" if getattr(query, "order", "asc").lower() == "desc" else "ASC"
         sql = (
-            "SELECT id, event_id, topic, timestamp, raw_hash, payload_json, created_at "
+            "SELECT id, event_id, topic, timestamp, raw_hash, payload_json, created_at, producer_version "
             f"FROM telemetry_events {where_sql} ORDER BY id {order_dir} LIMIT ?"
         )
         params.append(query.limit if query.limit > 0 else 100)
@@ -180,6 +200,7 @@ class SqliteRepositoryAdapter(TelemetryRepositoryPort):
                     raw_hash=r["raw_hash"],
                     payload_json=r["payload_json"],
                     created_at=cat,
+                    producer_version=r["producer_version"],
                 )
             )
         return tuple(records)
@@ -187,7 +208,7 @@ class SqliteRepositoryAdapter(TelemetryRepositoryPort):
     def get_latest_event(self, topic: str) -> TelemetryRecordDTO | None:
         """Fetch the most recent event for a given topic."""
         sql = (
-            "SELECT id, event_id, topic, timestamp, raw_hash, payload_json, created_at "
+            "SELECT id, event_id, topic, timestamp, raw_hash, payload_json, created_at, producer_version "
             "FROM telemetry_events WHERE topic = ? ORDER BY id DESC LIMIT 1"
         )
         with self._manager._lock, self._manager.connection() as conn:
@@ -204,6 +225,7 @@ class SqliteRepositoryAdapter(TelemetryRepositoryPort):
             raw_hash=row["raw_hash"],
             payload_json=row["payload_json"],
             created_at=datetime.fromisoformat(row["created_at"]),
+            producer_version=row["producer_version"],
         )
 
     def get_database_stats(self) -> DatabaseStatsDTO:
@@ -233,8 +255,10 @@ class SqliteRepositoryAdapter(TelemetryRepositoryPort):
         self,
         older_than: datetime | None = None,
         max_records: int | None = None,
+        producer_version: str | None = None,
+        untagged_only: bool = False,
     ) -> int:
-        """Prune historical events by timestamp or FIFO maximum record ceiling."""
+        """Prune historical events by timestamp, producer version, untagged legacy rows, or FIFO ceiling."""
         deleted_count = 0
 
         with self._manager._lock, self._manager.connection() as conn:
@@ -244,7 +268,17 @@ class SqliteRepositoryAdapter(TelemetryRepositoryPort):
                 cur = conn.execute("DELETE FROM telemetry_events WHERE timestamp < ?", (iso_ts,))
                 deleted_count += cur.rowcount if cur.rowcount > 0 else 0
 
-            # 2. Prune by max_records limit (keep only newest max_records)
+            # 2. Prune by specific producer_version
+            if producer_version is not None:
+                cur = conn.execute("DELETE FROM telemetry_events WHERE producer_version = ?", (producer_version,))
+                deleted_count += cur.rowcount if cur.rowcount > 0 else 0
+
+            # 3. Prune legacy untagged rows (producer_version IS NULL)
+            if untagged_only:
+                cur = conn.execute("DELETE FROM telemetry_events WHERE producer_version IS NULL")
+                deleted_count += cur.rowcount if cur.rowcount > 0 else 0
+
+            # 4. Prune by max_records limit (keep only newest max_records)
             if max_records is not None and max_records >= 0:
                 cur = conn.execute(
                     """

@@ -504,3 +504,53 @@ class TestCliTelemetryAdapter:
                 assert code == 0
                 out = buf.getvalue()
                 assert "Database Retention: Pruned" in out
+
+    def test_cli_db_prune_by_version_and_untagged(self) -> None:
+        import sqlite3
+        from datetime import UTC, datetime
+
+        from ed_telemetry import __version__
+        from ed_telemetry.core.ports.dto import TelemetryPayloadDTO, TelemetryQueryDTO
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            db_file = Path(tmp_dir) / "test_cli_version_prune.db"
+            container = build_container(db_path=db_file)
+            adapter = container.cli_adapter
+
+            # Emit 2 current-version events via container egress
+            t = datetime(2026, 12, 14, 1, 0, 0, tzinfo=UTC)
+            for _ in range(2):
+                container.process_telemetry_stream_use_case._egress.send(
+                    TelemetryPayloadDTO(topic="telemetry.journal", timestamp=t, payload_bytes=b"{}")
+                )
+
+            # Insert 1 untagged legacy row and 1 older-version row directly
+            conn = sqlite3.connect(str(db_file))
+            insert_sql = (
+                "INSERT INTO telemetry_events "
+                "(event_id, topic, timestamp, raw_hash, payload_json, created_at, producer_version) "
+                "VALUES (?, 'telemetry.journal', ?, NULL, '{}', ?, ?)"
+            )
+            conn.execute(insert_sql, ("old_null", "2026-10-25T00:00:00+00:00", "2026-10-25T00:00:00+00:00", None))
+            conn.execute(insert_sql, ("old_107", "2026-11-01T00:00:00+00:00", "2026-11-01T00:00:00+00:00", "1.0.7"))
+            conn.commit()
+            conn.close()
+
+            # Prune --untagged
+            buf1 = io.StringIO()
+            with redirect_stdout(buf1):
+                code, payload = adapter.run(["db", "prune", "--untagged", "--force"])
+            assert code == 0
+            assert payload["pruned_count"] == 1
+
+            # Prune --version 1.0.7
+            buf2 = io.StringIO()
+            with redirect_stdout(buf2):
+                code, payload = adapter.run(["db", "prune", "--version", "1.0.7", "--force"])
+            assert code == 0
+            assert payload["pruned_count"] == 1
+
+            # Remaining 2 rows are stamped with current __version__
+            remaining = container.find_telemetry_events_use_case.find_events(TelemetryQueryDTO())
+            assert len(remaining) == 2
+            assert all(r.producer_version == __version__ for r in remaining)

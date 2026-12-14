@@ -156,6 +156,7 @@ class TelemetryRecordDTO(DataTransferObject):
     raw_hash: str | None
     payload_json: str
     created_at: datetime
+    producer_version: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,6 +168,7 @@ class TelemetryQueryDTO(DataTransferObject):
     limit: int = 100
     order: str = "asc"
     exclude_internal_topics: bool = False
+    producer_version: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

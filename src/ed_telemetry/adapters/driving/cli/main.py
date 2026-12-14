@@ -225,6 +225,18 @@ class CliTelemetryAdapter:
             help="Retain at most specified number of newest records (FIFO pruning)",
         )
         db_prune_parser.add_argument(
+            "--version",
+            dest="producer_version",
+            type=str,
+            default=None,
+            help="Prune records stamped with a specific ed-telemetry producer_version (e.g. 1.0.8)",
+        )
+        db_prune_parser.add_argument(
+            "--untagged",
+            action="store_true",
+            help="Prune legacy records with no producer_version (NULL)",
+        )
+        db_prune_parser.add_argument(
             "--vacuum",
             action="store_true",
             help="Run SQLite VACUUM after pruning to reclaim disk space",
@@ -1153,11 +1165,16 @@ class CliTelemetryAdapter:
 
         days = getattr(args, "days", None)
         max_records = getattr(args, "max_records", None)
+        producer_version = getattr(args, "producer_version", None)
+        untagged_only = bool(getattr(args, "untagged", False))
         vacuum = getattr(args, "vacuum", False)
         force = getattr(args, "force", False)
 
-        if days is None and max_records is None:
-            err_msg = "Must specify at least one pruning criteria: --days <N> or --max-records <N>."
+        if days is None and max_records is None and producer_version is None and not untagged_only:
+            err_msg = (
+                "Must specify at least one pruning criteria: "
+                "--days <N>, --max-records <N>, --version <VER>, or --untagged."
+            )
             if as_json:
                 print(json.dumps({"error": err_msg}))
             else:
@@ -1168,6 +1185,10 @@ class CliTelemetryAdapter:
             criteria = []
             if days is not None:
                 criteria.append(f"records older than {days} days")
+            if producer_version is not None:
+                criteria.append(f"records with producer_version == {producer_version!r}")
+            if untagged_only:
+                criteria.append("legacy untagged records (producer_version IS NULL)")
             if max_records is not None:
                 criteria.append(f"FIFO oldest exceeding {max_records} total records")
             print(f"Pruning criteria: {', '.join(criteria)}.")
@@ -1184,6 +1205,8 @@ class CliTelemetryAdapter:
             retention_days=days,
             max_records=max_records,
             run_vacuum=vacuum,
+            producer_version=producer_version,
+            untagged_only=untagged_only,
         )
 
         payload = {

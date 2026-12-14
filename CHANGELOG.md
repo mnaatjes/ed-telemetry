@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Added SQLite `producer_version` provenance stamping (injected from `__version__`), idempotent `ALTER TABLE` schema migration, `?producer_version=` filtering on `/api/v1/events/query`, and `--version` / `--untagged` flags on `ed-telemetry db prune` ([ADR 0046](architecture/adr/0046_sqlite_producer_version_provenance.md)).
+
 ## [1.0.8] - 2026-11-09
 
 ### Fixed
