@@ -99,9 +99,9 @@ Polls `ProcessProbePort` every `3–5` seconds (configurable, ~0% CPU) and combi
 | Package | Affected? | Required Change & Rationale |
 | :--- | :---: | :--- |
 | **`ed-telemetry`** | **Yes (Producer)** | Add `ProcessProbePort`, OS adapters (`Windows`/`Linux`/`Fake`), `GameProcessMonitor` background task, `GET /api/v1/system/game-process`, and SSE `telemetry.lifecycle` transition emissions. |
-| **`ed-models`** | **No** | **Do NOT add `GameProcessStateChanged` to `ed-models`.** `ed-models` is strictly Frontier's *Elite Dangerous* game schema; host process monitoring is a control-plane concern. |
-| **`ed-schema`** | **Yes (Contract)** | Add JSON Schema definition for `telemetry.lifecycle` / `GameProcessStateChanged` payload alongside existing control-plane schemas. |
-| **`ed-event-client`** | **Yes (Consumer)** | Add frozen control-plane DTO `GameProcessEvent` (same pattern as `StreamConnectedEvent`, `FileDeltaEvent`, `TelemetryAuditEvent`) routed to `@client.on(GameProcessEvent)` without leaking into `@client.on(JournalEvent)`. |
+| **`ed-client-core`** | **Yes (Control-Plane DTO & Hydrator)** | Add frozen `GameProcessEvent` in `ed_client_core.control` (exact same module as `StreamConnectedEvent`, `FileDeltaEvent`, and `TelemetryAuditEvent`) and hydrate `telemetry.lifecycle` / `GameProcessStateChanged` frames inside `hydrate_frame()`. |
+| **`ed-event-client`** | **Yes (Re-Export & Routing)** | Re-export `GameProcessEvent` from `ed_client_core` and route it to `@client.on(GameProcessEvent)` without leaking into `@client.on(JournalEvent)`. |
 | **`ed-state-client`** | **Yes (Consumer)** | Add a `SessionState` slice (`process_state`, `is_game_running`, `exit_reason`) and treat `STOPPED_CRASH_OR_KILL` / `STOPPED_CLEAN` identically to `Shutdown` (clearing transient `station_name`, `market_id`, `docked`, `combat_target`). |
 | **`ed-integration-smoke`** | **Yes (Verification)** | Add smoke test verifying `GET /api/v1/system/game-process` and `GameProcessEvent` hydration. |
-| **`ed-transport`, `ed-client-core`, `ed-ui-*`** | **No** | Existing SSE/HTTP transport and UI layers require zero structural changes. |
+| **`ed-models`** | **No** | **Do NOT add to `ed-models`.** `ed-models` is strictly Frontier's *Elite Dangerous* game schema. |
+| **`ed-schema`, `ed-transport`, `ed-ui-*`** | **No** | `ed-schema` is the endpoint/external schema contract engine (optional if registering REST endpoint contracts later); transport and UI layers require zero structural changes. |
