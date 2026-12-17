@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -206,6 +207,10 @@ class FakeEventQueueAdapter(EventQueuePort):
             remaining_count=len(self.queue),
             dropped_count=self.dropped_count,
         )
+
+    def subscribe_stream(self, timeout: float | None = 1.0) -> Iterator[TelemetryPayloadDTO | None]:
+        while True:
+            yield self.poll(timeout=timeout)
 
     def queue_size(self) -> int:
         return len(self.queue)
