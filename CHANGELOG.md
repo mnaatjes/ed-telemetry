@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-17
+
 ### Fixed
 - Guarded `evaluate_process_transition()` against stale `Shutdown` journal events from prior sessions by requiring `last_telemetry_utc >= started_at_utc` before classifying an exit as `STOPPED_CLEAN` (`#123`).
 
