@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from typing import Protocol, runtime_checkable
 
@@ -95,6 +95,8 @@ class EventQueuePort(DrivenPort, Protocol):
     def poll(self, timeout: float | None = None) -> TelemetryPayloadDTO | None: ...
 
     def get_batch(self, limit: int = 100, timeout: float | None = None) -> TelemetryBatchDTO: ...
+
+    def subscribe_stream(self, timeout: float | None = 1.0) -> Iterator[TelemetryPayloadDTO | None]: ...
 
     def queue_size(self) -> int: ...
 

@@ -104,7 +104,11 @@ class FindTelemetryEventsPort(DrivingPort, Protocol):
 class GetTelemetryStreamPort(DrivingPort, Protocol):
     """Primary driving port for streaming live telemetry events."""
 
-    def stream_events(self, timeout: float | None = 1.0) -> Iterator[TelemetryPayloadDTO]: ...
+    def stream_events(
+        self,
+        timeout: float | None = 1.0,
+        keepalive_interval: float | None = None,
+    ) -> Iterator[TelemetryPayloadDTO]: ...
 
 
 @runtime_checkable

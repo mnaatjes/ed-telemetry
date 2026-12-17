@@ -661,7 +661,11 @@ class TelemetryHttpHandler(BaseHTTPRequestHandler):
             self.wfile.flush()
 
             try:
-                for payload in self.stream_events_port.stream_events(timeout=0.5):
+                for payload in self.stream_events_port.stream_events(timeout=0.5, keepalive_interval=15.0):
+                    if payload.topic == "telemetry.keepalive":
+                        self.wfile.write(b": keepalive\n\n")
+                        self.wfile.flush()
+                        continue
                     if payload.topic == "telemetry.file_delta":
                         try:
                             msg = json.loads(payload.payload_bytes.decode("utf-8"))
