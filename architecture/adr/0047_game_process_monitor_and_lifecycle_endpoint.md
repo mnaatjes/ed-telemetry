@@ -1,6 +1,6 @@
 ---
 title: "ADR 0047: Host-Side `GameProcessMonitor`, Zero-Dependency OS Probes & `/api/v1/system/game-process`"
-status: "Proposed"
+status: "Accepted"
 tags: ["adr", "architecture", "ed-telemetry", "game-process", "hexagonal", "zero-dependency", "rfc-0001"]
 created_at: "2026-12-17"
 last_updated_at: "2026-12-17"

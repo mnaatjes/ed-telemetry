@@ -180,6 +180,24 @@ Response:
 }
 ```
 
+### Game Client Process Status (`GET /api/v1/system/game-process`)
+Check whether `EliteDangerous64.exe` is currently running, idle, cleanly shut down, or crashed/force-killed:
+```bash
+curl -H "Authorization: Bearer $ED_API_KEY" http://127.0.0.1:8080/api/v1/system/game-process
+```
+Response:
+```json
+{
+  "state": "RUNNING_ACTIVE",
+  "is_running": true,
+  "pid": 54321,
+  "process_name": "EliteDangerous64.exe",
+  "started_at_utc": "2026-12-17T14:00:00+00:00",
+  "last_telemetry_at_utc": "2026-12-17T14:02:15+00:00",
+  "exit_reason": null
+}
+```
+
 ---
 
 ## 4. Querying Historical Telemetry

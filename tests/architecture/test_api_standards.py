@@ -8,7 +8,7 @@ from pathlib import Path
 import yaml
 
 CANONICAL_ROUTE_PATTERN = re.compile(
-    r"^/api/v1/(state|state/heartbeat|status|snapshots|snapshots/([a-zA-Z0-9_\-\.]+)|journal/(latest|events)|events/(query|queue|stream)|system/(health|watcher|logs|control))$"
+    r"^/api/v1/(state|state/heartbeat|status|snapshots|snapshots/([a-zA-Z0-9_\-\.]+)|journal/(latest|events)|events/(query|queue|stream)|system/(health|watcher|game-process|logs|control))$"
 )
 
 DEPRECATED_LEGACY_ROUTES = frozenset(
@@ -78,6 +78,7 @@ def test_openapi_specification_contains_canonical_routes() -> None:
         "/api/v1/events/stream",
         "/api/v1/system/health",
         "/api/v1/system/watcher",
+        "/api/v1/system/game-process",
         "/api/v1/system/logs",
         "/api/v1/system/control",
     }

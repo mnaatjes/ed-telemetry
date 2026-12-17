@@ -232,3 +232,16 @@ class DatabaseMaintenanceResultDTO(DataTransferObject):
     vacuumed: bool
     initial_size_bytes: int
     final_size_bytes: int
+
+
+@dataclass(frozen=True, slots=True)
+class GameProcessStatusDTO(DataTransferObject):
+    """Immutable boundary snapshot of the monitored game client OS process."""
+
+    state: str
+    is_running: bool
+    pid: int | None
+    process_name: str | None
+    started_at_utc: str | None
+    last_telemetry_at_utc: str | None
+    exit_reason: str | None

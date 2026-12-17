@@ -256,7 +256,8 @@ paths:
       description: |
         Yields real-time events as they are emitted by the ingestion pipeline.
         Transmits initial handshake (`connected`), live journal entries (`telemetry.journal`),
-        and file delta notifications (`telemetry.file_delta`).
+        file delta notifications (`telemetry.file_delta`), and game process lifecycle transitions
+        (`telemetry.lifecycle` / `GameProcessStateChanged`).
       responses:
         '200':
           description: Live SSE event stream across all planes.
@@ -298,6 +299,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WatcherStatus'
+
+  /api/v1/system/game-process:
+    get:
+      summary: Game client OS process lifecycle status
+      description: Returns the monitored lifecycle state of the Elite Dangerous game client process.
+      responses:
+        '200':
+          description: Current game client process lifecycle snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameProcessStatus'
+        '503':
+          description: Game process status port is not configured.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
 
   /api/v1/system/logs:
     get:
@@ -472,6 +491,40 @@ components:
           type: integer
         buffer_size:
           type: integer
+
+    GameProcessStatus:
+      type: object
+      required:
+        - state
+        - is_running
+      properties:
+        state:
+          type: string
+          enum:
+            - STOPPED
+            - RUNNING_ACTIVE
+            - RUNNING_IDLE
+            - STOPPED_CLEAN
+            - STOPPED_CRASH_OR_KILL
+        is_running:
+          type: boolean
+        pid:
+          type: integer
+          nullable: true
+        process_name:
+          type: string
+          nullable: true
+        started_at_utc:
+          type: string
+          format: date-time
+          nullable: true
+        last_telemetry_at_utc:
+          type: string
+          format: date-time
+          nullable: true
+        exit_reason:
+          type: string
+          nullable: true
 
     GameStatusSnapshot:
       type: object

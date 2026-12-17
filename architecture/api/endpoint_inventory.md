@@ -26,9 +26,10 @@ The architecture implements a dual-plane model decoupling the in-memory state sy
 | `/api/v1/journal/events` | `GET` | `journal` | `sqlite-wal` | `400` | Historical journal event query across SQLite WAL index (`since_id`, `topic`, `limit`, `order`). Strictly excludes internal system notifications and auxiliary file deltas. |
 | `/api/v1/events/query` | `GET` | `events` | `sqlite-wal` | `400` | Unified event query across SQLite WAL index covering all ingestion topics (`journal.*`, `telemetry.file_delta`). |
 | `/api/v1/events/queue` | `GET` | `events` | `memory-buffer` | N/A | Drains uncommitted batch events from the transmission ring buffer across all topics. |
-| `/api/v1/events/stream` | `GET` | `events` | `memory-buffer` | `429` | Server-Sent Events (SSE) live push stream for journal lines (`telemetry.journal`) and file delta events (`telemetry.file_delta`). Enforces connection tracker guardrail (`429 Too Many Requests`). |
+| `/api/v1/events/stream` | `GET` | `events` | `memory-buffer` | `429` | Server-Sent Events (SSE) live push stream for journal lines (`telemetry.journal`), file delta events (`telemetry.file_delta`), and game process lifecycle transitions (`telemetry.lifecycle`). Enforces connection tracker guardrail (`429 Too Many Requests`). |
 | `/api/v1/system/health` | `GET` | `system` | `memory-buffer` | N/A | Unauthenticated service liveness check (`{"status": "ok", "service": "ed-telemetry"}`). |
 | `/api/v1/system/watcher` | `GET` | `system` | `memory-buffer` | `503` | Ingestion watcher operational metrics (active journal file, monitored directory, active status). |
+| `/api/v1/system/game-process` | `GET` | `system` | `process-monitor` | `503` | Authenticated game client OS process lifecycle state (`STOPPED`, `RUNNING_ACTIVE`, `RUNNING_IDLE`, `STOPPED_CLEAN`, `STOPPED_CRASH_OR_KILL`), PID, and exit reason. |
 | `/api/v1/system/logs` | `GET` | `system` | `memory-buffer` | N/A | Queries thread-safe in-memory diagnostic log ring buffer (`min_level`, `limit`). |
 | `/api/v1/system/control` | `POST` | `system` | `memory-buffer` | `400` | Controls filesystem watcher reactor lifecycle (`{"action": "start" \| "stop"}`). |
 
