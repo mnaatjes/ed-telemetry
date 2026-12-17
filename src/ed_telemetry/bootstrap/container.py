@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
+import sys
 from dataclasses import dataclass
+from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -17,15 +20,22 @@ from ..adapters.driven.persistence.sqlite_adapter import (
     SqlitePersistenceManager,
     SqliteRepositoryAdapter,
 )
+from ..adapters.driven.process import (
+    GameProcessMonitorThread,
+    LinuxProcfsProbeAdapter,
+    WindowsProcessProbeAdapter,
+)
 from ..adapters.driven.watcher.watcher import FileSystemWatcher
 from ..adapters.driving.api.server import HttpApiAdapter
 from ..adapters.driving.cli.main import CliTelemetryAdapter
 from ..adapters.paths import resolve_default_db_path, resolve_default_log_path
+from ..core.ports.driven.process_probe_port import ProcessProbePort
 from ..core.state.sequence import StateSequenceTracker
 from ..core.use_cases.find_journal_path import FindJournalPathUseCase
 from ..core.use_cases.find_telemetry_events import FindTelemetryEventsUseCase
 from ..core.use_cases.get_auxiliary_snapshot import GetAuxiliarySnapshotUseCase
 from ..core.use_cases.get_diagnostic_logs import GetDiagnosticLogsUseCase
+from ..core.use_cases.get_game_process_status import GetGameProcessStatusUseCase
 from ..core.use_cases.get_journal_files import GetJournalFilesUseCase
 from ..core.use_cases.get_latest_game_status import GetLatestGameStatusUseCase
 from ..core.use_cases.get_state_heartbeat import GetStateHeartbeatUseCase
@@ -44,6 +54,7 @@ class Container:
     """Dependency injection container graph holding singleton use cases and driving adapters."""
 
     get_watcher_status_use_case: GetWatcherStatusUseCase
+    get_game_process_status_use_case: GetGameProcessStatusUseCase
     process_telemetry_stream_use_case: ProcessTelemetryStreamUseCase
     sync_journal_snapshot_use_case: SyncJournalSnapshotUseCase
     find_journal_path_use_case: FindJournalPathUseCase
@@ -60,8 +71,16 @@ class Container:
     get_database_stats_use_case: GetDatabaseStatsUseCase
     maintain_database_use_case: MaintainDatabaseUseCase
     diagnostic_log_buffer: DiagnosticLogBuffer
+    game_process_monitor: GameProcessMonitorThread
     cli_adapter: CliTelemetryAdapter
     http_api_adapter: HttpApiAdapter
+
+
+def _build_platform_process_probe() -> ProcessProbePort:
+    """Select the zero-dependency OS process probe matching the host platform."""
+    if sys.platform == "win32":
+        return WindowsProcessProbeAdapter()
+    return LinuxProcfsProbeAdapter()
 
 
 def build_container(
@@ -126,9 +145,34 @@ def build_container(
 
     composite_egress = CompositeEgressAdapter(sinks=[egress_buffer, sqlite_egress])
 
+    def _read_latest_telemetry_activity() -> tuple[datetime | None, bool]:
+        latest = sqlite_repo.get_latest_event("telemetry.journal")
+        if latest is None:
+            return None, False
+        shutdown_seen = False
+        try:
+            parsed = json.loads(latest.payload_json)
+            if isinstance(parsed, dict) and parsed.get("event") == "Shutdown":
+                shutdown_seen = True
+        except (ValueError, TypeError):
+            pass
+        return latest.timestamp, shutdown_seen
+
+    process_probe = _build_platform_process_probe()
+    game_process_monitor = GameProcessMonitorThread(
+        probe=process_probe,
+        egress=composite_egress,
+        telemetry_activity_provider=_read_latest_telemetry_activity,
+    )
+
     sequence_tracker = StateSequenceTracker()
     get_status = GetWatcherStatusUseCase(watcher=watcher)
-    process_stream = ProcessTelemetryStreamUseCase(watcher=watcher, egress=composite_egress)
+    get_game_process_status = GetGameProcessStatusUseCase(store=game_process_monitor)
+    process_stream = ProcessTelemetryStreamUseCase(
+        watcher=watcher,
+        egress=composite_egress,
+        process_monitor=game_process_monitor,
+    )
     sync_snapshot = SyncJournalSnapshotUseCase(watcher=watcher, egress=composite_egress)
     find_path = FindJournalPathUseCase(watcher=watcher)
     get_journals = GetJournalFilesUseCase(watcher=watcher)
@@ -161,6 +205,7 @@ def build_container(
         host=http_host,
         port=http_port,
         watcher_status_port=get_status,
+        game_process_status_port=get_game_process_status,
         process_stream_port=process_stream,
         find_events_port=find_events,
         get_events_port=get_events,
@@ -190,6 +235,7 @@ def build_container(
 
     return Container(
         get_watcher_status_use_case=get_status,
+        get_game_process_status_use_case=get_game_process_status,
         process_telemetry_stream_use_case=process_stream,
         sync_journal_snapshot_use_case=sync_snapshot,
         find_journal_path_use_case=find_path,
@@ -206,6 +252,7 @@ def build_container(
         get_database_stats_use_case=get_db_stats,
         maintain_database_use_case=maintain_db,
         diagnostic_log_buffer=diagnostic_buffer,
+        game_process_monitor=game_process_monitor,
         cli_adapter=cli_adapter,
         http_api_adapter=http_api_adapter,
     )

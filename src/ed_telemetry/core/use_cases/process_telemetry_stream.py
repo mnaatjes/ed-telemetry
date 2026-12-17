@@ -6,6 +6,7 @@ import json
 
 from ..ports.driven.telemetry_driven_port import (
     EgressPort,
+    LifecyclePort,
     WatcherPort,
 )
 from ..ports.driving.telemetry_port import ProcessTelemetryStreamPort, StartMonitoringDTO
@@ -19,18 +20,28 @@ from ..ports.dto.telemetry_dto import (
 class ProcessTelemetryStreamUseCase(ProcessTelemetryStreamPort):
     """Stateless interactor coordinating stream ingestion and egress dispatch."""
 
-    def __init__(self, watcher: WatcherPort, egress: EgressPort) -> None:
+    def __init__(
+        self,
+        watcher: WatcherPort,
+        egress: EgressPort,
+        process_monitor: LifecyclePort | None = None,
+    ) -> None:
         self._watcher = watcher
         self._egress = egress
+        self._process_monitor = process_monitor
         self._watcher.register_event_handler(self._handle_ingestion_event)
         self._watcher.register_audit_handler(self._handle_audit_event)
 
     def start_streaming(self, command: StartMonitoringDTO | None = None) -> None:
-        """Start the background telemetry watcher worker."""
+        """Start the background telemetry watcher and optional process lifecycle monitor."""
         self._watcher.start()
+        if self._process_monitor is not None:
+            self._process_monitor.start()
 
     def stop_streaming(self) -> None:
-        """Stop the background telemetry watcher worker."""
+        """Stop the background telemetry watcher and optional process lifecycle monitor."""
+        if self._process_monitor is not None:
+            self._process_monitor.stop()
         self._watcher.stop()
 
     def _handle_ingestion_event(self, event: FileIngestionEventDTO) -> None:

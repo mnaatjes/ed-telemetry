@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from ed_telemetry.adapters.paths import resolve_default_credentials_path
+from ed_telemetry.core.ports.driving.game_process_port import GetGameProcessStatusPort
 from ed_telemetry.core.ports.driving.telemetry_port import (
     FindJournalPathPort,
     FindTelemetryEventsPort,
@@ -148,6 +149,7 @@ class TelemetryHttpHandler(BaseHTTPRequestHandler):
     telemetry_head_port: GetTelemetryHeadPort | None = None
     telemetry_state_port: GetTelemetryStatePort | None = None
     state_heartbeat_port: GetStateHeartbeatPort | None = None
+    game_process_status_port: GetGameProcessStatusPort | None = None
 
     server_api_key: str | None = None
     api_key_resolver: Callable[[], str | None] | None = None
@@ -348,6 +350,27 @@ class TelemetryHttpHandler(BaseHTTPRequestHandler):
                 200,
                 asdict(status_dto),
                 source="memory-buffer",
+                plane="system",
+            )
+            return
+
+        # 4c. Game Process Status: /api/v1/system/game-process (Canonical)
+        if path == "/api/v1/system/game-process":
+            if not self.game_process_status_port:
+                self._send_problem(
+                    status_code=503,
+                    title="Service Unavailable",
+                    detail="Game process status port is not configured.",
+                    instance=path,
+                    source="process-monitor",
+                    plane="system",
+                )
+                return
+            process_dto = self.game_process_status_port.get_game_process_status()
+            self._send_json(
+                200,
+                asdict(process_dto),
+                source="process-monitor",
                 plane="system",
             )
             return
@@ -744,6 +767,7 @@ class HttpApiAdapter:
         api_key: str | None = None,
         allowed_origins: tuple[str, ...] = DEFAULT_ALLOWED_ORIGINS,
         watcher_status_port: GetWatcherStatusPort | None = None,
+        game_process_status_port: GetGameProcessStatusPort | None = None,
         process_stream_port: ProcessTelemetryStreamPort | None = None,
         find_events_port: FindTelemetryEventsPort | None = None,
         get_events_port: GetTelemetryEventsPort | None = None,
@@ -766,6 +790,7 @@ class HttpApiAdapter:
         self.allowed_origins = allowed_origins
         self.max_sse_clients = max_sse_clients
         self.watcher_status_port = watcher_status_port
+        self.game_process_status_port = game_process_status_port
         self.process_stream_port = process_stream_port
         self.find_events_port = find_events_port
         self.get_events_port = get_events_port
@@ -795,6 +820,7 @@ class HttpApiAdapter:
             (TelemetryHttpHandler,),
             {
                 "watcher_status_port": self.watcher_status_port,
+                "game_process_status_port": self.game_process_status_port,
                 "process_stream_port": self.process_stream_port,
                 "find_events_port": self.find_events_port,
                 "get_events_port": self.get_events_port,

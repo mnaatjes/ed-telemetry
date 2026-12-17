@@ -221,6 +221,10 @@ Continuous Server-Sent Events (SSE) feed transmitting live telemetry and file de
     ```text
     data: {"topic": "telemetry.file_delta", "target": "Journal.2026-11-09T010000.02.log", "action": "rollover", "raw_hash": "", "timestamp": "2026-11-09T03:45:00+00:00"}
     ```
+  * **Game Process Lifecycle Transition (`telemetry.lifecycle`):**
+    ```text
+    data: {"topic": "telemetry.lifecycle", "timestamp": "2026-12-17T14:00:00+00:00", "payload": "{\"event\": \"GameProcessStateChanged\", \"state\": \"RUNNING_ACTIVE\", \"previous_state\": \"STOPPED\", \"is_running\": true, \"pid\": 54321, \"process_name\": \"EliteDangerous64.exe\", \"started_at_utc\": \"2026-12-17T14:00:00+00:00\", \"last_telemetry_at_utc\": null, \"exit_reason\": null}"}
+    ```
 
 #### `GET /api/v1/events/queue`
 Retrieves and drains telemetry events currently buffered in the outbound in-memory ring queue across all topics.
@@ -257,6 +261,25 @@ Reports ingestion watcher state, monitored directory path, and active journal fi
     "is_active": true,
     "active_journal": "Journal.2026-10-25T140000.01.log",
     "monitored_directory": "/path/to/journal/directory"
+  }
+  ```
+
+#### `GET /api/v1/system/game-process`
+Reports the current host OS process lifecycle state of `EliteDangerous64.exe` (native Windows or Linux/Proton) as tracked by `GameProcessMonitor`.
+* **Storage Source:** `X-Telemetry-Source: process-monitor`
+* **Plane:** `X-Telemetry-Plane: system`
+* **Status:** `200 OK` (`503 Service Unavailable` if the process monitor port is unconfigured)
+* **States:** `STOPPED`, `RUNNING_ACTIVE`, `RUNNING_IDLE`, `STOPPED_CLEAN`, `STOPPED_CRASH_OR_KILL`
+* **Response:**
+  ```json
+  {
+    "state": "RUNNING_ACTIVE",
+    "is_running": true,
+    "pid": 54321,
+    "process_name": "EliteDangerous64.exe",
+    "started_at_utc": "2026-12-17T14:00:00+00:00",
+    "last_telemetry_at_utc": "2026-12-17T14:02:15+00:00",
+    "exit_reason": null
   }
   ```
 
