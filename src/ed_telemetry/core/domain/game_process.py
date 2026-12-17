@@ -94,7 +94,16 @@ def evaluate_process_transition(
         )
 
     if prev.is_running:
-        if shutdown_seen:
+        clean_shutdown = shutdown_seen
+        if clean_shutdown and prev.started_at_utc is not None and last_telemetry_utc is not None:
+            try:
+                started_dt = datetime.fromisoformat(prev.started_at_utc)
+                if last_telemetry_utc < started_dt:
+                    clean_shutdown = False
+            except ValueError:
+                pass
+
+        if clean_shutdown:
             return GameProcessSnapshot(
                 state=GameProcessState.STOPPED_CLEAN,
                 is_running=False,

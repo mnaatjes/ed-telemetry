@@ -141,3 +141,31 @@ def test_running_to_stopped_crash_or_kill_when_shutdown_absent() -> None:
     assert crashed.is_running is False
     assert crashed.pid is None
     assert crashed.exit_reason == "crash_or_force_kill"
+
+
+def test_stale_shutdown_from_previous_session_is_classified_as_crash_or_kill() -> None:
+    """A Shutdown event older than started_at_utc belongs to a prior session and must not mask a crash/kill."""
+    prev_shutdown_ts = datetime(2026, 12, 17, 11, 55, 0, tzinfo=UTC)
+    relaunch_ts = datetime(2026, 12, 17, 12, 0, 0, tzinfo=UTC)
+
+    running = evaluate_process_transition(
+        GameProcessSnapshot.initial(),
+        ProcessMatch(pid=9001, process_name="EliteDangerous64.exe"),
+        now_utc=relaunch_ts,
+        last_telemetry_utc=prev_shutdown_ts,
+        shutdown_seen=True,
+    )
+    assert running.is_running is True
+    assert running.started_at_utc == relaunch_ts.isoformat()
+
+    # Force-kill 5s after launch, before the new session writes any journal events
+    killed = evaluate_process_transition(
+        running,
+        None,
+        now_utc=relaunch_ts + timedelta(seconds=5),
+        last_telemetry_utc=prev_shutdown_ts,
+        shutdown_seen=True,
+    )
+    assert killed.state == GameProcessState.STOPPED_CRASH_OR_KILL
+    assert killed.is_running is False
+    assert killed.exit_reason == "crash_or_force_kill"
