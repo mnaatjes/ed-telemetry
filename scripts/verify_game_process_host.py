@@ -81,6 +81,8 @@ class _SseLifecycleWatcher:
         """Wait up to timeout seconds for a GameProcessStateChanged payload matching expected_state."""
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
+            if self.error is not None:
+                return None
             remaining = max(0.05, deadline - time.monotonic())
             try:
                 payload = self.events.get(timeout=min(0.5, remaining))
@@ -96,7 +98,7 @@ class _SseLifecycleWatcher:
             headers["Authorization"] = f"Bearer {self._api_key}"
         req = urllib.request.Request(self._url, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=10.0) as resp:
+            with urllib.request.urlopen(req, timeout=None) as resp:
                 for raw_line in resp:
                     if self._stop_event.is_set():
                         return
