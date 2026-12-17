@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
 ### Added
 - Added host-side `GameProcessMonitor` with zero-dependency OS probes (`LinuxProcfsProbeAdapter` scanning `/proc/<pid>/cmdline` for native/Proton processes and `WindowsProcessProbeAdapter` via `ctypes` Toolhelp32) ([RFC 0001](architecture/rfcs/0001_game_process_monitor_and_cross_fleet_lifecycle_contract.md), [ADR 0047](architecture/adr/0047_game_process_monitor_and_lifecycle_endpoint.md), [SDD 0039](architecture/designs/0039_game_process_monitor_implementation_design.md), `#120`).
 - Added authenticated `GET /api/v1/system/game-process` endpoint (`X-Telemetry-Source: process-monitor`, `X-Telemetry-Plane: system`) and transition-only SSE `telemetry.lifecycle` (`GameProcessStateChanged`) emission.
