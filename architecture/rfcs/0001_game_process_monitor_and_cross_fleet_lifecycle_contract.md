@@ -105,3 +105,7 @@ Polls `ProcessProbePort` every `3–5` seconds (configurable, ~0% CPU) and combi
 | **`ed-integration-smoke`** | **Yes (Verification)** | Add smoke test verifying `GET /api/v1/system/game-process` and `GameProcessEvent` hydration. |
 | **`ed-models`** | **No** | **Do NOT add to `ed-models`.** `ed-models` is strictly Frontier's *Elite Dangerous* game schema. |
 | **`ed-schema`, `ed-transport`, `ed-ui-*`** | **No** | `ed-schema` is the endpoint/external schema contract engine (optional if registering REST endpoint contracts later); transport and UI layers require zero structural changes. |
+
+### 4.1 Cross-Fleet Governance Requirement
+
+Every affected repository (`ed-telemetry`, `ed-client-core`, `ed-event-client`, `ed-state-client`, and `ed-integration-smoke`) **must** author and approve its own repository-local **ADR** and **SDD** articulating the exact modules, ports, DTOs, tests, and behavioral changes required to support `GameProcessMonitor` before implementation begins in that repository.
