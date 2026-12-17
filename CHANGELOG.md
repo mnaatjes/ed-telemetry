@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Replaced single-queue competing-consumer SSE streaming with per-subscriber broadcast fan-out in `BufferedQueueAdapter` so concurrent SSE clients never steal events from each other and disconnected clients cannot drop live events ([ADR 0048](architecture/adr/0048_sse_broadcast_fanout_and_keepalive_reaping.md), `#121`, `#122`).
+- Added W3C-compliant `: keepalive` SSE comment heartbeats every 15s of idle time on `/api/v1/events/stream` to detect and reap dead sockets promptly.
+- Removed the 10-second socket read timeout on long-lived SSE reads in `scripts/verify_game_process_host.py`.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added
