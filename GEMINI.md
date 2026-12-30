@@ -15,7 +15,7 @@
   - `services/registry/egress.py`: `EgressRegistry` ($1 \rightarrow N$ broadcast sinks).
   - `services/bootstrap.py`: Composition root staging adapters, registries, and services into `ApplicationContext`.
 - `src/infrastructure/`: Driven adapters implementing domain ports (`infrastructure.watcher`, `infrastructure.egress`).
-- `src/interfaces/`: Driving adapters (e.g. CLI entrypoint in `src/interfaces/cli.py`).
+- `src/ed_telemetry/adapters/driving/cli/`: Driving adapters (e.g. CLI entrypoint in `src/ed_telemetry/adapters/driving/cli/main.py`).
 
 ---
 
