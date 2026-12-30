@@ -2,7 +2,7 @@
 title: "CLI Command Reference"
 tags: ["reference", "cli", "commands", "arguments"]
 created_at: "2026-10-25"
-last_updated_at: "2026-10-25"
+last_updated_at: "2026-12-30"
 ---
 
 # CLI Command Reference
@@ -17,7 +17,9 @@ This reference details the subcommands, command-line arguments, environment conf
 ed-telemetry [subcommand] [options]
 ```
 
-When invoked with no arguments or `--help`, the CLI displays command assistance and exits with code `0`.
+When invoked with no arguments or `--help`, the CLI displays command assistance and exits with code `0`. Use `ed-telemetry help [subcommand]` for subcommand help.
+
+Global flags: `-V`/`--version`, `--json`, `--plain`, `-q`/`--quiet`, `-v`/`--verbose`, `--no-color`.
 
 ---
 

@@ -213,11 +213,11 @@ class TestCliTelemetryAdapter:
             assert exc_info.value.code == 0
             assert f"ed-telemetry {__version__}" in buf.getvalue()
 
-            # Test -v
+            # Test -V
             buf_short = io.StringIO()
             with pytest.raises(SystemExit) as exc_short:
                 with redirect_stdout(buf_short):
-                    adapter.run(["-v"])
+                    adapter.run(["-V"])
             assert exc_short.value.code == 0
             assert f"ed-telemetry {__version__}" in buf_short.getvalue()
 
