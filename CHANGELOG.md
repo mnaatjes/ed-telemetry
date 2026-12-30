@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-30
+
 ### Added
 - Added read-only MCP driving adapter (`src/ed_telemetry/adapters/driving/mcp/server.py`), `[mcp]` optional extra (`mcp>=1.2.0`), `ed-telemetry-mcp` stdio entrypoint, `CAPABILITY_MANIFEST`, offline unit tests (`tests/unit/test_mcp_server.py`), and `docs/reference/mcp_server.md` per `RFC 0033` (`#128`).
 
