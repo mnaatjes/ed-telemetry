@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.3.1] - 2026-12-30
 
+## [1.3.1] - 2026-12-30
+
 ### Added
 - Aligned Agent & LLM context (`AGENTS.md`, `.agents/skills/verify-all/SKILL.md`, `run-cli-daemon`, and `verify-game-process-monitor-on-host`) and fixed stale CLI path in `GEMINI.md` per `RFC 0032` (`#126`, `#127`).
 
