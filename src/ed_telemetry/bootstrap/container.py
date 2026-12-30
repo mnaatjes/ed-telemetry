@@ -263,3 +263,18 @@ def main() -> int:
     container = build_container()
     code, _ = container.cli_adapter.run()
     return code
+
+
+def main_mcp() -> int:
+    """MCP stdio server entrypoint wired from composition root."""
+    from ed_telemetry.adapters.driving.mcp.server import create_mcp_server
+
+    container = build_container()
+    server = create_mcp_server(
+        watcher_status_port=container.get_watcher_status_use_case,
+        game_status_port=container.get_latest_game_status_use_case,
+        find_events_port=container.find_telemetry_events_use_case,
+        diagnostic_logs_port=container.get_diagnostic_logs_use_case,
+    )
+    server.run(transport="stdio")
+    return 0

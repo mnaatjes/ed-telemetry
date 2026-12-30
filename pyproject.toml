@@ -19,9 +19,13 @@ dev = [
     "bump-my-version>=0.20.0",
     "pre-commit>=3.7.0",
 ]
+mcp = [
+    "mcp>=1.2.0",
+]
 
 [project.scripts]
 ed-telemetry = "ed_telemetry.bootstrap.container:main"
+ed-telemetry-mcp = "ed_telemetry.bootstrap.container:main_mcp"
 
 [tool.setuptools.packages.find]
 where = ["src"]
