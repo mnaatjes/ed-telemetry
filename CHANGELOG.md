@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.3.0] - 2026-12-30
 
+## [1.3.0] - 2026-12-30
+
 ### Added
 - Aligned `ed-telemetry` CLI (`cli/main.py`, `cli/ui.py`) with `RFC 0031` (`CLI-01`–`CLI-10`): `help [topic]`, `-V`/`--version`, `--json`/`--plain`/`-q`/`-v`/`--no-color`, `Examples:`/`Docs & Support:` epilog, pure-stdlib UI primitives, and `stderr` + `.local/logs/` error boundary (`#125`).
 - Updated `docs/reference/cli_interface.md`.
