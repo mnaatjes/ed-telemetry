@@ -13,11 +13,12 @@ import secrets
 import subprocess
 import sys
 import time
+import traceback
 import urllib.error
 import urllib.request
 from collections.abc import Sequence
 from dataclasses import asdict
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,8 @@ from ed_telemetry.core.ports.driving.telemetry_port import (
     ProcessTelemetryStreamPort,
     TelemetryQueryDTO,
 )
+
+from .ui import create_console, resolve_output_mode, status_badge
 
 
 def _json_serial(obj: Any) -> Any:
@@ -110,18 +113,44 @@ class CliTelemetryAdapter:
         self._database_stats_port = database_stats_port
         self._maintain_database_port = maintain_database_port
 
+    _ROOT_EPILOG = (
+        "Examples:\n"
+        "  ed-telemetry status\n"
+        "  ed-telemetry serve --host 127.0.0.1 --port 8080\n"
+        "  ed-telemetry events --limit 20 --json\n\n"
+        "Docs & Support:\n"
+        "  Reference: docs/reference/cli_interface.md\n"
+        "  Issues:    https://github.com/mnaatjes/ed-telemetry/issues"
+    )
+
     def _build_parser(self) -> argparse.ArgumentParser:
+        global_parent = argparse.ArgumentParser(add_help=False)
+        global_parent.add_argument("--json", action="store_true", help="Emit machine-readable JSON output")
+        global_parent.add_argument("--plain", action="store_true", help="Emit unstyled line-oriented text")
+        global_parent.add_argument("-q", "--quiet", action="store_true", help="Suppress non-essential output")
+        global_parent.add_argument("-v", "--verbose", action="store_true", help="Show developer diagnostics")
+        global_parent.add_argument("--no-color", action="store_true", help="Disable ANSI color output")
+
         parser = argparse.ArgumentParser(
             prog="ed-telemetry",
+            parents=[global_parent],
             description="Elite Dangerous Telemetry Daemon and Inspection Tool",
+            epilog=self._ROOT_EPILOG,
+            formatter_class=argparse.RawDescriptionHelpFormatter,
         )
         parser.add_argument(
-            "-v",
+            "-V",
             "--version",
             action="version",
             version=f"%(prog)s {__version__}",
         )
         subparsers = parser.add_subparsers(dest="subcommand", help="Available subcommands")
+        help_parser = subparsers.add_parser(
+            "help",
+            parents=[global_parent],
+            help="Show help for ed-telemetry or a specific subcommand",
+        )
+        help_parser.add_argument("topic", nargs="?", help="Subcommand name")
 
         # Subcommand: status
         status_parser = subparsers.add_parser("status", help="Query watcher or game status")
@@ -337,41 +366,78 @@ class CliTelemetryAdapter:
         """Parse arguments and dispatch command. Returns POSIX exit code and output payload."""
         parser = self._build_parser()
         args = parser.parse_args(list(argv) if argv is not None else sys.argv[1:])
+        _ = resolve_output_mode(
+            json_flag=bool(getattr(args, "json", False)),
+            plain_flag=bool(getattr(args, "plain", False)),
+            quiet_flag=bool(getattr(args, "quiet", False)),
+        )
+        err_console = create_console(no_color=bool(getattr(args, "no_color", False)), stderr=True)
 
-        if args.subcommand is None or args.subcommand == "status":
-            return self._handle_status(args)
+        try:
+            if args.subcommand == "help":
+                topic = getattr(args, "topic", None)
+                if topic is None:
+                    parser.print_help()
+                else:
+                    try:
+                        parser.parse_args([topic, "--help"])
+                    except SystemExit:
+                        pass
+                return 0, {}
 
-        if args.subcommand == "serve":
-            return self._handle_serve(args)
+            if args.subcommand is None or args.subcommand == "status":
+                return self._handle_status(args)
 
-        if args.subcommand == "events":
-            if getattr(args, "follow", False):
+            if args.subcommand == "serve":
+                return self._handle_serve(args)
+
+            if args.subcommand == "events":
+                if getattr(args, "follow", False):
+                    return self._handle_stream(args)
+                return self._handle_events(args)
+
+            if args.subcommand == "logs":
+                return self._handle_logs(args)
+
+            if args.subcommand == "auth":
+                return self._handle_auth(args)
+
+            if args.subcommand == "db":
+                return self._handle_db(args)
+
+            if args.subcommand == "service":
+                from .service import control_service, install_service
+
+                if args.service_action == "install":
+                    cmd = install_service()
+                else:
+                    cmd = control_service(args.service_action)
+                return 0, {"status": "ok", "action": args.service_action, "command": cmd}
+
+            if args.subcommand in ("stream", "tail"):
                 return self._handle_stream(args)
-            return self._handle_events(args)
 
-        if args.subcommand == "logs":
-            return self._handle_logs(args)
-
-        if args.subcommand == "auth":
-            return self._handle_auth(args)
-
-        if args.subcommand == "db":
-            return self._handle_db(args)
-
-        if args.subcommand == "service":
-            from .service import control_service, install_service
-
-            if args.service_action == "install":
-                cmd = install_service()
-            else:
-                cmd = control_service(args.service_action)
-            return 0, {"status": "ok", "action": args.service_action, "command": cmd}
-
-        if args.subcommand in ("stream", "tail"):
-            return self._handle_stream(args)
-
-        parser.print_help()
-        return 0, {}
+            parser.print_help()
+            return 0, {}
+        except (FileNotFoundError, RuntimeError, ValueError) as exc:
+            err_console.print(status_badge("err", str(exc)))
+            if getattr(args, "verbose", False):
+                err_console.print_exception()
+            return 1, {"status": "error", "error": str(exc)}
+        except OSError:
+            raise
+        except Exception as exc:
+            log_dir = Path(".local/logs")
+            log_dir.mkdir(parents=True, exist_ok=True)
+            ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+            log_path = log_dir / f"ed_telemetry_error_{ts}.log"
+            log_path.write_text(traceback.format_exc(), encoding="utf-8")
+            err_console.print(status_badge("err", f"Unexpected failure ({type(exc).__name__}: {exc})."))
+            err_console.print(f"Debug traceback saved to: {log_path}")
+            err_console.print("Report issues at: https://github.com/mnaatjes/ed-telemetry/issues")
+            if getattr(args, "verbose", False):
+                err_console.print_exception()
+            return 1, {"status": "error", "error": str(exc), "log_path": str(log_path)}
 
     def _handle_status(self, args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         target = getattr(args, "target", None)
