@@ -385,7 +385,11 @@ class CliTelemetryAdapter:
                         pass
                 return 0, {}
 
-            if args.subcommand is None or args.subcommand == "status":
+            if args.subcommand is None:
+                parser.print_help()
+                return 0, {}
+
+            if args.subcommand == "status":
                 return self._handle_status(args)
 
             if args.subcommand == "serve":
@@ -419,6 +423,9 @@ class CliTelemetryAdapter:
 
             parser.print_help()
             return 0, {}
+        except KeyboardInterrupt:
+            err_console.print(status_badge("warn", "Interrupted."))
+            return 130, {"status": "cancelled"}
         except (FileNotFoundError, RuntimeError, ValueError) as exc:
             err_console.print(status_badge("err", str(exc)))
             if getattr(args, "verbose", False):
@@ -492,6 +499,15 @@ class CliTelemetryAdapter:
                 req = _build_authenticated_request(url, api_key=api_key)
                 with urllib.request.urlopen(req, timeout=1.0) as resp:
                     payload = json.loads(resp.read().decode("utf-8"))
+                    if not payload.get("monitored_directory"):
+                        if payload.get("target_path"):
+                            payload["monitored_directory"] = str(Path(payload["target_path"]).parent)
+                        local_ws = self._watcher_status_port.get_status()
+                        if not payload.get("monitored_directory") and local_ws.monitored_directory:
+                            payload["monitored_directory"] = str(local_ws.monitored_directory)
+                        if not payload.get("active_journal") and local_ws.active_journal:
+                            payload["active_journal"] = local_ws.active_journal
+                        payload.setdefault("is_active", bool(payload.get("is_live_session", True)))
                     if payload.get("monitored_directory"):
                         payload["monitored_directory"] = sanitize_host_path(payload["monitored_directory"])
                     if as_json:
@@ -713,7 +729,10 @@ class CliTelemetryAdapter:
                         print(json.dumps(payload, default=_json_serial, indent=2))
                     else:
                         records = payload.get("records", [])
-                        print(f"Diagnostic Logs ({len(records)} records):")
+                        if not records:
+                            print("No diagnostic logs recorded.")
+                        else:
+                            print(f"Diagnostic Logs ({len(records)} records):")
                         for r in records:
                             lvl = r.get("level", "")
                             print(f"[{r.get('timestamp')}] [{lvl:<5}] {r.get('logger_name')}: {r.get('message')}")
