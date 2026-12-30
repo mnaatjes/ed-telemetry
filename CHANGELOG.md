@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-30
+
 ### Fixed
 - Populated watcher status fields in `ed-telemetry status` when `/api/v1/status` returns `Status.json`, passed `--no-pager` to `systemctl --user status`, routed bare `-v` to orientation help, handled `KeyboardInterrupt` cleanly (exit `130`), and improved empty diagnostic log output (`#129`).
 
