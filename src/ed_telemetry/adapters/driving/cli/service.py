@@ -86,5 +86,7 @@ def control_service(action: str) -> list[str]:
         return cmd
 
     cmd = ["systemctl", "--user", action, "ed-telemetry.service"]
+    if action == "status":
+        cmd = ["systemctl", "--user", "--no-pager", "status", "ed-telemetry.service"]
     subprocess.run(cmd, check=True)
     return cmd

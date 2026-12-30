@@ -25,5 +25,5 @@ def test_control_service_status(monkeypatch: MagicMock) -> None:
     with patch("subprocess.run") as mock_run:
         cmd = control_service("status")
 
-    assert cmd == ["systemctl", "--user", "status", "ed-telemetry.service"]
+    assert cmd == ["systemctl", "--user", "--no-pager", "status", "ed-telemetry.service"]
     mock_run.assert_called_once()
